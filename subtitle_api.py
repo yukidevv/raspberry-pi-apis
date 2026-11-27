@@ -9,8 +9,10 @@
   （fx モジュール）。
 
 このファイルは起動とルーティングだけを担い、設定は config
-モジュールが .env と環境変数から読む。アプリレベルの認証は持たず、
-到達制御は Tailscale と玄関の Apache 側で行う前提。
+モジュールが .env と環境変数から読む。到達制御は原則として
+Tailscale と玄関の Apache 側で行う前提だが、公開 URL で動かす
+場合に備えて RELAY_TOKEN による任意のトークン認証も持つ
+（config.TOKEN が空なら無効）。
 ファイルアクセスなし、任意のコマンド実行なし。
 
 使い方:
@@ -23,6 +25,7 @@
 エラー時は {"error": ...} と 4xx/5xx ステータスを返す。
 """
 
+import hmac
 import json
 import subprocess
 import sys
@@ -87,6 +90,11 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         if u.path == "/health":
             return self._json(200, {"ok": True})
+        # RELAY_TOKEN 設定時のみ、/health 以外にトークンを要求する。
+        if config.TOKEN and not hmac.compare_digest(
+            self.headers.get("X-Relay-Token", ""), config.TOKEN
+        ):
+            return self._json(401, {"error": "unauthorized"})
         qs = parse_qs(u.query)
         if u.path.startswith("/x/"):
             return self._fx(u, qs)

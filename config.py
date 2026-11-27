@@ -28,9 +28,15 @@ def _load_dotenv() -> None:
 
 _load_dotenv()
 
-# 待ち受け。
+# 待ち受け。Altare の App として動かす場合は、プラットフォームが
+# 渡す PORT を SUBTITLE_API_PORT より後に見る（Pi では未設定）。
 HOST = os.environ.get("SUBTITLE_API_HOST", "0.0.0.0")
-PORT = int(os.environ.get("SUBTITLE_API_PORT", "8787"))
+PORT = int(os.environ.get("SUBTITLE_API_PORT")
+           or os.environ.get("PORT", "8787"))
 
-# アプリレベルの認証トークンは持たない。到達制御は Tailscale の
-# 参加端末の制限と、玄関の Apache の Require で行う前提。
+# 任意の共有トークン認証。RELAY_TOKEN が設定されている場合だけ
+# /health 以外のリクエストに X-Relay-Token ヘッダを要求する。
+# Pi では設定せず、到達制御は Tailscale の参加端末の制限と、玄関の
+# Apache の Require で行う（従来通り）。公開 URL になる Altare の
+# App でのみ有効化する。
+TOKEN = os.environ.get("RELAY_TOKEN", "")
