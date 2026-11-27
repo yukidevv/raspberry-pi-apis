@@ -29,10 +29,12 @@ def _load_dotenv() -> None:
 _load_dotenv()
 
 # 待ち受け。Altare の App として動かす場合は、プラットフォームが
-# 渡す PORT を SUBTITLE_API_PORT より後に見る（Pi では未設定）。
+# 渡す PORT / SERVER_PORT を SUBTITLE_API_PORT より後に見る
+# （Pi ではすべて未設定で 8787 になる）。
 HOST = os.environ.get("SUBTITLE_API_HOST", "0.0.0.0")
 PORT = int(os.environ.get("SUBTITLE_API_PORT")
-           or os.environ.get("PORT", "8787"))
+           or os.environ.get("PORT")
+           or os.environ.get("SERVER_PORT", "8787"))
 
 # 任意の共有トークン認証。RELAY_TOKEN が設定されている場合だけ
 # /health 以外のリクエストに X-Relay-Token ヘッダを要求する。
