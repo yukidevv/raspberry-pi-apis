@@ -27,6 +27,7 @@ Tailscale と玄関の Apache 側で行う前提だが、公開 URL で動かす
 
 import hmac
 import json
+import os
 import subprocess
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -88,7 +89,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         u = urlparse(self.path)
-        if u.path == "/health":
+        if u.path in ("/health", "/"):
             return self._json(200, {"ok": True})
         # RELAY_TOKEN 設定時のみ、/health 以外にトークンを要求する。
         if config.TOKEN and not hmac.compare_digest(
@@ -106,4 +107,16 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    # 診断: プラットフォームから渡されたポート環境変数と、実際に使うポートを出す。
+    print(
+        "DIAG port=%s SERVER_PORT=%s PORT=%s SUBTITLE_API_PORT=%s token=%s"
+        % (
+            config.PORT,
+            os.environ.get("SERVER_PORT", "-"),
+            os.environ.get("PORT", "-"),
+            os.environ.get("SUBTITLE_API_PORT", "-"),
+            "set" if config.TOKEN else "unset",
+        ),
+        flush=True,
+    )
     ThreadingHTTPServer((config.HOST, config.PORT), Handler).serve_forever()
