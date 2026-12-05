@@ -35,6 +35,7 @@ from urllib.parse import parse_qs, urlparse
 
 import config
 import fx
+import monitor
 import subtitles
 
 
@@ -97,6 +98,8 @@ class Handler(BaseHTTPRequestHandler):
         ):
             return self._json(401, {"error": "unauthorized"})
         qs = parse_qs(u.query)
+        if u.path == "/monitor":
+            return self._json(200, monitor.snapshot())
         if u.path.startswith("/x/"):
             return self._fx(u, qs)
         if u.path == "/subtitles":
@@ -119,4 +122,5 @@ if __name__ == "__main__":
         ),
         flush=True,
     )
+    monitor.start()
     ThreadingHTTPServer((config.HOST, config.PORT), Handler).serve_forever()
