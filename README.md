@@ -2,7 +2,7 @@
 
 自宅の Raspberry Pi で動かす、Muse 専用の小規模 API サーバ。サーバ
 本体は Python 3 標準ライブラリのみで、入口の `subtitle_api.py` と
-config / subtitles / fx の各モジュールからなる。字幕の取得には
+config / subtitles / fx / monitor の各モジュールからなる。字幕の取得には
 yt-dlp を使う。単一目的のエンドポイントを同じポートに同居させる
 構成で、各エンドポイントは自分の仕事しかしない。字幕取得は YouTube の
 動画 URL だけを受け付け、字幕テキストを整形して JSON で返す。FxEmbed
@@ -23,6 +23,7 @@ Raspberry Pi OS（Debian 系）は PEP 668 でシステムへの pip install が
 ├── config.py          （.env 読み込みと共通設定）
 ├── subtitles.py       （字幕取得）
 ├── fx.py              （FxEmbed 中継）
+├── monitor.py         （外形監視。MONITOR_URLS 設定時のみ動作）
 ├── systemd/           （常駐化用の unit）
 ├── .env               （任意の設定。repo には入れない）
 ├── cookies.txt        （必要な場合のみ）
@@ -31,7 +32,7 @@ Raspberry Pi OS（Debian 系）は PEP 668 でシステムへの pip install が
 
 ## Pi でのセットアップ
 
-1. 4つの `.py` ファイルと `systemd/` を Pi の
+1. 5つの `.py` ファイルと `systemd/` を Pi の
    `/srv/app/youtube-subtitle-api/` に置く
    （モジュール同士が import するため、同じフォルダに揃える）。
 2. venv を作って yt-dlp を入れる:
@@ -50,6 +51,9 @@ Raspberry Pi OS（Debian 系）は PEP 668 でシステムへの pip install が
    ```
    # .env の中身（例）
    SUBTITLE_API_PORT=8787
+   # 外形監視を使う場合のみ（カンマ区切り）。未設定なら監視は動かない
+   MONITOR_URLS=https://example.com/,https://example.com/feed
+   MONITOR_INTERVAL=300
    ```
 
    環境変数で直接渡してもよく、その場合は環境変数が優先される。
@@ -110,6 +114,13 @@ unit ファイルは repo の `systemd/` に置き、配置先ではコピーせ
 - `GET /x/profile/<ハンドル>/statuses` — FxEmbed のアカウント
   タイムライン取得を中継。
 - `GET /x/search?q=<検索語>` — FxEmbed のキーワード検索を中継。
+- `GET /monitor` — 外形監視のスナップショットを返す（RELAY_TOKEN
+  認証が必要）。監視対象は環境変数 `MONITOR_URLS`（カンマ区切り）で
+  指定し、`MONITOR_INTERVAL` 秒（既定 300）おきに各 URL へ GET して
+  {ok, status, ms, checked_at, down_since} をメモリに保持する。
+  `MONITOR_URLS` が未設定の環境では監視スレッド自体が起動せず、
+  対象ゼロのスナップショットを返す。現在は Altare 上の複製でのみ
+  有効化しており、Pi 本体では使っていない。
 
 ## 接続ルート
 
