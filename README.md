@@ -121,6 +121,21 @@ unit ファイルは repo の `systemd/` に置き、配置先ではコピーせ
   `MONITOR_URLS` が未設定の環境では監視スレッド自体が起動せず、
   対象ゼロのスナップショットを返す。現在は Altare 上の複製でのみ
   有効化しており、Pi 本体では使っていない。
+- `GET /garmin/health` — Garmin 中継の死活と、キーが設定済みか
+  （`key_configured`）を返す。
+- `GET /garmin/token-check` — Garmin Personal API キーの交換を
+  実際に試し、成功で `{"ok": true}` を返す。
+- `GET /garmin/activities?start=&end=&limit=` — アクティビティ
+  検索を中継（既定は直近 7 日・20 件、limit は最大 100）。
+- `GET /garmin/activity/<ID>` — アクティビティ詳細を中継。
+- `GET /garmin/sleep?date=` — その日に終わった夜の睡眠を中継。
+- `GET /garmin/hrv?date=` — HRV を中継。
+- `GET /garmin/daily-summary?date=` — 1 日のサマリを中継。
+- `GET /garmin/body-battery?start=&end=` — Body Battery を中継
+  （最大 31 日）。
+  Garmin のキーは `.env` の `GARMIN_PERSONAL_API_KEY` で渡す
+  （`.env` は gitignore 済みで、リポジトリには入らない）。キーは
+  中継内部で JWT へ交換され、メモリにだけ保持される。
 
 ## 接続ルート
 

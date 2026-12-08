@@ -7,6 +7,8 @@
 - /subtitles: YouTube 字幕の取得（subtitles モジュール）。
 - /x/...: FxEmbed（api.fxtwitter.com）への読み取り専用の中継
   （fx モジュール）。
+- /garmin/...: Garmin Connect Personal API への読み取り専用の
+  中継（garmin モジュール）。
 
 このファイルは起動とルーティングだけを担い、設定は config
 モジュールが .env と環境変数から読む。到達制御は原則として
@@ -35,6 +37,7 @@ from urllib.parse import parse_qs, urlparse
 
 import config
 import fx
+import garmin
 import monitor
 import subtitles
 
@@ -72,6 +75,23 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(502, {"error": str(exc)})
         return self._raw(status, body)
 
+    def _garmin(self, u, qs: dict):
+        """Garmin Connect Personal API への読み取り専用中継。"""
+        if u.path == "/garmin/health":
+            return self._json(200, garmin.health())
+        try:
+            if u.path == "/garmin/token-check":
+                return self._json(200, garmin.token_check())
+            upstream = garmin.map_path(u.path, qs)
+            if upstream is None:
+                return self._json(404, {"error": "not found"})
+            status, body = garmin.fetch(upstream)
+        except garmin.RelayError as exc:
+            return self._json(exc.status, {"error": exc.message})
+        except RuntimeError as exc:
+            return self._json(502, {"error": str(exc)})
+        return self._raw(status, body)
+
     def _subtitles(self, qs: dict):
         raw_url = (qs.get("url") or [""])[0]
         video_id = subtitles.extract_video_id(raw_url)
@@ -102,6 +122,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, monitor.snapshot())
         if u.path.startswith("/x/"):
             return self._fx(u, qs)
+        if u.path.startswith("/garmin/"):
+            return self._garmin(u, qs)
         if u.path == "/subtitles":
             return self._subtitles(qs)
         return self._json(404, {"error": "not found"})
