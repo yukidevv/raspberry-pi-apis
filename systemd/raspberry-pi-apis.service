@@ -6,8 +6,8 @@ Wants=network-online.target
 [Service]
 Type=simple
 User=yuki
-WorkingDirectory=/srv/app/youtube-subtitle-api
-ExecStart=/srv/app/youtube-subtitle-api/.venv/bin/python /srv/app/youtube-subtitle-api/subtitle_api.py
+WorkingDirectory=/srv/app/raspberry-pi-apis
+ExecStart=/srv/app/raspberry-pi-apis/.venv/bin/python /srv/app/raspberry-pi-apis/subtitle_api.py
 Environment=PYTHONUNBUFFERED=1
 Restart=on-failure
 RestartSec=3

@@ -18,7 +18,7 @@ Raspberry Pi OS（Debian 系）は PEP 668 でシステムへの pip install が
 制限されている点でも、この形が無難。
 
 ```
-/srv/app/youtube-subtitle-api/
+/srv/app/raspberry-pi-apis/
 ├── subtitle_api.py    （入口: 起動とルーティング）
 ├── config.py          （.env 読み込みと共通設定）
 ├── subtitles.py       （字幕取得）
@@ -33,12 +33,12 @@ Raspberry Pi OS（Debian 系）は PEP 668 でシステムへの pip install が
 ## Pi でのセットアップ
 
 1. 5つの `.py` ファイルと `systemd/` を Pi の
-   `/srv/app/youtube-subtitle-api/` に置く
+   `/srv/app/raspberry-pi-apis/` に置く
    （モジュール同士が import するため、同じフォルダに揃える）。
 2. venv を作って yt-dlp を入れる:
 
    ```
-   cd /srv/app/youtube-subtitle-api
+   cd /srv/app/raspberry-pi-apis
    python3 -m venv .venv
    .venv/bin/pip install -U yt-dlp
    ```
@@ -85,7 +85,7 @@ unit ファイルは repo の `systemd/` に置き、配置先ではコピーせ
 1. 有効化して起動する:
 
    ```
-   sudo systemctl link /srv/app/youtube-subtitle-api/systemd/raspberry-pi-apis.service
+   sudo systemctl link /srv/app/raspberry-pi-apis/systemd/raspberry-pi-apis.service
    sudo systemctl enable --now raspberry-pi-apis
    ```
 
