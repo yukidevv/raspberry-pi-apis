@@ -2,7 +2,8 @@
 
 自宅の Raspberry Pi で動かす、Muse 専用の小規模 API サーバ。サーバ
 本体は Python 3 標準ライブラリのみで、入口の `subtitle_api.py` と
-config / subtitles / fx / monitor の各モジュールからなる。字幕の取得には
+config / subtitles / youtube / fx / garmin / monitor の
+各モジュールからなる。字幕の取得には
 yt-dlp を使う。単一目的のエンドポイントを同じポートに同居させる
 構成で、各エンドポイントは自分の仕事しかしない。字幕取得は YouTube の
 動画 URL だけを受け付け、字幕テキストを整形して JSON で返す。FxEmbed
@@ -22,7 +23,9 @@ Raspberry Pi OS（Debian 系）は PEP 668 でシステムへの pip install が
 ├── subtitle_api.py    （入口: 起動とルーティング）
 ├── config.py          （.env 読み込みと共通設定）
 ├── subtitles.py       （字幕取得）
+├── youtube.py         （YouTube メタデータ取得）
 ├── fx.py              （FxEmbed 中継）
+├── garmin.py          （Garmin 中継）
 ├── monitor.py         （外形監視。MONITOR_URLS 設定時のみ動作）
 ├── systemd/           （常駐化用の unit）
 ├── .env               （任意の設定。repo には入れない）
@@ -32,7 +35,7 @@ Raspberry Pi OS（Debian 系）は PEP 668 でシステムへの pip install が
 
 ## Pi でのセットアップ
 
-1. 5つの `.py` ファイルと `systemd/` を Pi の
+1. 7つの `.py` ファイルと `systemd/` を Pi の
    `/srv/app/raspberry-pi-apis/` に置く
    （モジュール同士が import するため、同じフォルダに揃える）。
 2. venv を作って yt-dlp を入れる:
@@ -110,6 +113,23 @@ unit ファイルは repo の `systemd/` に置き、配置先ではコピーせ
 
 - `GET /health` — `{"ok": true}` を返す。
 - `GET /subtitles?url=<YouTube URL>&langs=<言語コード>` — 字幕取得。
+- `GET /youtube/videos?url=<チャンネル／プレイリスト URL>&limit=50&tab=videos`
+  — yt-dlp の `--flat-playlist` による軽い動画一覧。動画 ID、
+  タイトル、正規 URL、長さ、取得できる場合の投稿日・タイムスタンプ、
+  チャンネル、再生数、ライブ状態などを返す。`limit` は既定 50、
+  1〜500。チャンネル URL の既定は通常動画の `videos` タブで、
+  `tab=streams` または `tab=shorts` を指定すると配信／Shorts に
+  切り替わる。URL 自体にタブが付いていればそれを使い、`tab` 引数が
+  あればそちらを優先する。プレイリスト URL に `tab` は指定できない。
+  一覧取得では説明文や字幕有無まで各動画を個別に調べないため、
+  投稿日などが欠ける場合がある。
+- `GET /youtube/video?url=<YouTube 動画 URL>` — 動画 1 本の詳細。
+  説明文、投稿日、長さ、チャンネル、チャプター、ライブ状態、手動字幕と
+  自動字幕の言語一覧などを返す。動画本体、巨大な `formats`、
+  サムネイル全件、コメントは返さない。
+  YouTube メタデータの入力は、YouTube の固定した URL 形状だけを
+  受け付け、検証済みの ID や名前から正規 URL を組み立て直して
+  yt-dlp に渡す。任意の yt-dlp オプションは渡せない。
 - `GET /x/status/<ツイートID>` — FxEmbed の単一ポスト取得を中継。
 - `GET /x/profile/<ハンドル>/statuses` — FxEmbed のアカウント
   タイムライン取得を中継。

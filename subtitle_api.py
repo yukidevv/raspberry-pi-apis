@@ -5,6 +5,7 @@
 自分の仕事しかししない:
 
 - /subtitles: YouTube 字幕の取得（subtitles モジュール）。
+- /youtube/...: YouTube の一覧・動画メタデータ取得（youtube モジュール）。
 - /x/...: FxEmbed（api.fxtwitter.com）への読み取り専用の中継
   （fx モジュール）。
 - /garmin/...: Garmin Connect Personal API への読み取り専用の
@@ -40,6 +41,7 @@ import fx
 import garmin
 import monitor
 import subtitles
+import youtube
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -108,6 +110,34 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(502, {"error": "subtitle track was empty"})
         return self._json(200, result)
 
+    def _youtube_videos(self, qs: dict):
+        raw_url = (qs.get("url") or [""])[0]
+        try:
+            limit = youtube.parse_limit((qs.get("limit") or [None])[0])
+            result = youtube.fetch_videos(
+                raw_url, limit, (qs.get("tab") or [None])[0]
+            )
+        except youtube.RequestError as exc:
+            return self._json(exc.status, {"error": exc.message})
+        except subprocess.TimeoutExpired:
+            return self._json(504, {"error": "yt-dlp timed out"})
+        except RuntimeError as exc:
+            return self._json(502, {"error": str(exc)})
+        return self._json(200, result)
+
+    def _youtube_video(self, qs: dict):
+        raw_url = (qs.get("url") or [""])[0]
+        video_id = subtitles.extract_video_id(raw_url)
+        if not video_id:
+            return self._json(400, {"error": "url must be a YouTube video URL"})
+        try:
+            result = youtube.fetch_video(video_id)
+        except subprocess.TimeoutExpired:
+            return self._json(504, {"error": "yt-dlp timed out"})
+        except RuntimeError as exc:
+            return self._json(502, {"error": str(exc)})
+        return self._json(200, result)
+
     def do_GET(self):
         u = urlparse(self.path)
         if u.path in ("/health", "/"):
@@ -126,6 +156,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._garmin(u, qs)
         if u.path == "/subtitles":
             return self._subtitles(qs)
+        if u.path == "/youtube/videos":
+            return self._youtube_videos(qs)
+        if u.path == "/youtube/video":
+            return self._youtube_video(qs)
         return self._json(404, {"error": "not found"})
 
     do_POST = do_GET
