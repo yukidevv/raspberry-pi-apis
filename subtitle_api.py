@@ -10,6 +10,9 @@
   （fx モジュール）。
 - /garmin/...: Garmin Connect Personal API への読み取り専用の
   中継（garmin モジュール）。
+- /wol: 登録済み機器への Wake-on-LAN 送信（wol モジュール）。
+  Apache コンテナ内からのブロードキャストは LAN へ届かないため、
+  送信だけをホスト側のこのアプリが担う。
 
 このファイルは起動とルーティングだけを担い、設定は config
 モジュールが .env と環境変数から読む。到達制御は原則として
@@ -41,6 +44,7 @@ import fx
 import garmin
 import monitor
 import subtitles
+import wol
 import youtube
 
 
@@ -138,14 +142,32 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(502, {"error": str(exc)})
         return self._json(200, result)
 
+    def _token_ok(self) -> bool:
+        # RELAY_TOKEN 設定時のみ、/health 以外にトークンを要求する。
+        return not config.TOKEN or hmac.compare_digest(
+            self.headers.get("X-Relay-Token", ""), config.TOKEN
+        )
+
+    def _wol(self):
+        """機器名だけの JSON を受け取り、マジックパケットを送る。"""
+        length_raw = self.headers.get("Content-Length", "")
+        if not length_raw.isdigit() or int(length_raw) > 4096:
+            return self._json(400, {"error": "body must be small JSON"})
+        try:
+            body = json.loads(self.rfile.read(int(length_raw)))
+        except (ValueError, UnicodeDecodeError):
+            return self._json(400, {"error": "body must be JSON"})
+        try:
+            result = wol.wake(body)
+        except wol.WolError as exc:
+            return self._json(exc.status, {"error": exc.message})
+        return self._json(200, result)
+
     def do_GET(self):
         u = urlparse(self.path)
         if u.path in ("/health", "/"):
             return self._json(200, {"ok": True})
-        # RELAY_TOKEN 設定時のみ、/health 以外にトークンを要求する。
-        if config.TOKEN and not hmac.compare_digest(
-            self.headers.get("X-Relay-Token", ""), config.TOKEN
-        ):
+        if not self._token_ok():
             return self._json(401, {"error": "unauthorized"})
         qs = parse_qs(u.query)
         if u.path == "/monitor":
@@ -160,9 +182,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._youtube_videos(qs)
         if u.path == "/youtube/video":
             return self._youtube_video(qs)
+        if u.path == "/wol":
+            return self._json(405, {"error": "method not allowed"})
         return self._json(404, {"error": "not found"})
 
-    do_POST = do_GET
+    def do_POST(self):
+        if urlparse(self.path).path == "/wol":
+            if not self._token_ok():
+                return self._json(401, {"error": "unauthorized"})
+            return self._wol()
+        return self.do_GET()
 
 
 if __name__ == "__main__":

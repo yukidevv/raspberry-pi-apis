@@ -2,7 +2,7 @@
 
 自宅の Raspberry Pi で動かす、Muse 専用の小規模 API サーバ。サーバ
 本体は Python 3 標準ライブラリのみで、入口の `subtitle_api.py` と
-config / subtitles / youtube / fx / garmin / monitor の
+config / subtitles / youtube / fx / garmin / wol / monitor の
 各モジュールからなる。字幕の取得には
 yt-dlp を使う。単一目的のエンドポイントを同じポートに同居させる
 構成で、各エンドポイントは自分の仕事しかしない。字幕取得は YouTube の
@@ -26,6 +26,7 @@ Raspberry Pi OS（Debian 系）は PEP 668 でシステムへの pip install が
 ├── youtube.py         （YouTube メタデータ取得）
 ├── fx.py              （FxEmbed 中継）
 ├── garmin.py          （Garmin 中継）
+├── wol.py             （Wake-on-LAN 送信）
 ├── monitor.py         （外形監視。MONITOR_URLS 設定時のみ動作）
 ├── systemd/           （常駐化用の unit）
 ├── .env               （任意の設定。repo には入れない）
@@ -35,7 +36,7 @@ Raspberry Pi OS（Debian 系）は PEP 668 でシステムへの pip install が
 
 ## Pi でのセットアップ
 
-1. 7つの `.py` ファイルと `systemd/` を Pi の
+1. 8つの `.py` ファイルと `systemd/` を Pi の
    `/srv/app/raspberry-pi-apis/` に置く
    （モジュール同士が import するため、同じフォルダに揃える）。
 2. venv を作って yt-dlp を入れる:
@@ -156,6 +157,40 @@ unit ファイルは repo の `systemd/` に置き、配置先ではコピーせ
   Garmin のキーは `.env` の `GARMIN_PERSONAL_API_KEY` で渡す
   （`.env` は gitignore 済みで、リポジトリには入らない）。キーは
   中継内部で JWT へ交換され、メモリにだけ保持される。
+- `POST /wol` — 登録済み機器へ Wake-on-LAN のマジックパケットを
+  送る。Apache は Docker コンテナ内で動いており、コンテナ内から
+  出した UDP ブロードキャストは自宅 LAN へ届かないため、送信だけを
+  ホスト側で動くこのアプリが担う。Apache 経由では `POST /api/wol`。
+  リクエストは機器名だけの JSON で、任意の MAC アドレスは指定
+  できない（`mac` キーがあれば 400、未登録の機器は 404、設定が
+  なければ 503）。成功応答はパケットを送信できたことだけを表し、
+  機器が実際に起動したかまでは確認しない。
+
+  ```
+  curl -X POST -H 'Content-Type: application/json' \
+      -d '{"device":"example"}' http://127.0.0.1:8787/wol
+  ```
+
+  機器の登録は `.env` で行う（実在の MAC や LAN の詳細は
+  リポジトリに入れない）。`WOL_DEVICES` は「機器名=MAC」を
+  カンマ区切りで並べ、`WOL_BROADCAST` は自宅 LAN の
+  ブロードキャストアドレス（送信先のインターフェースを間違えない
+  よう必須）、`WOL_PORT` は省略時 9:
+
+  ```
+  # .env の中身（ダミーの例）
+  WOL_DEVICES=example=AA:BB:CC:DD:EE:FF
+  WOL_BROADCAST=192.168.0.255
+  WOL_PORT=9
+  ```
+
+  Pi への反映は、`.env` に上記を書いてから:
+
+  ```
+  cd /srv/app/raspberry-pi-apis
+  git pull
+  sudo systemctl restart raspberry-pi-apis
+  ```
 
 ## 接続ルート
 
